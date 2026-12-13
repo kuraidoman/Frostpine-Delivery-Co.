@@ -1,0 +1,6 @@
+{
+  "name": "Frostpine Delivery Co.",
+  "description": "A cozy winter 3D kei-truck delivery driving prototype with snow drifting physics, winding mountain roads, and warm cabin deliveries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

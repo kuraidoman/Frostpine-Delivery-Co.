@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { HudSnapshot, InputState } from '../game/types';
 import {
+  CAT_STATIONS,
   FROZEN_POND,
   ROAD_LOOP_POINTS,
   ROAD_SPUR_PATHS,
@@ -131,6 +132,24 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         ctx.arc(sx, sy, 3, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    // Cozy Cat Rest Dens (Eat, Drink & Sleep)
+    for (const station of CAT_STATIONS) {
+      const cx = toMapX(station.x);
+      const cy = toMapY(station.z);
+      ctx.fillStyle = '#fb7185';
+      ctx.strokeStyle = '#fffaf2';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 4.2);
+      ctx.lineTo(cx + 3.8, cy - 0.5);
+      ctx.lineTo(cx + 3.2, cy + 3.8);
+      ctx.lineTo(cx - 3.2, cy + 3.8);
+      ctx.lineTo(cx - 3.8, cy - 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Parked truck marker if cat stepped out
@@ -298,6 +317,89 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               Free roam · Refuel at Pinecrest Depot
             </div>
           )}
+
+          {/* Cat Hunger, Thirst & Sleep Vitals */}
+          <div className="mt-2 pt-2 border-t border-[#f5efe6]/10">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#9db4c9] mb-1.5">
+              <span>Cat Vitals</span>
+              {hud.catCareAction ? (
+                <span
+                  className="font-semibold text-[#fbbf24]"
+                  data-testid="hud-cat-care"
+                >
+                  {hud.catCareAction === 'eat'
+                    ? 'Eating Kibble'
+                    : hud.catCareAction === 'drink'
+                      ? 'Drinking Water'
+                      : 'Sleeping on Bed'}
+                </span>
+              ) : (
+                <span className="text-[#8099b2]">Den: Eat · Drink · Nap</span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <div className="flex items-center justify-between text-[10px] text-[#d6e2ee] mb-0.5">
+                  <span>Food</span>
+                  <span
+                    className={`font-mono-tabular ${hud.catHunger <= 22 ? 'text-[#f87171] font-semibold' : ''}`}
+                    data-testid="hud-cat-hunger"
+                  >
+                    {hud.catHunger}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-[#2a3b4f] overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, hud.catHunger))}%`,
+                      backgroundColor: hud.catHunger <= 22 ? '#ef4444' : '#f59e0b',
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[10px] text-[#d6e2ee] mb-0.5">
+                  <span>Water</span>
+                  <span
+                    className={`font-mono-tabular ${hud.catThirst <= 22 ? 'text-[#f87171] font-semibold' : ''}`}
+                    data-testid="hud-cat-thirst"
+                  >
+                    {hud.catThirst}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-[#2a3b4f] overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, hud.catThirst))}%`,
+                      backgroundColor: hud.catThirst <= 22 ? '#ef4444' : '#38bdf8',
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[10px] text-[#d6e2ee] mb-0.5">
+                  <span>Sleep</span>
+                  <span
+                    className={`font-mono-tabular ${hud.catEnergy <= 22 ? 'text-[#f87171] font-semibold' : ''}`}
+                    data-testid="hud-cat-energy"
+                  >
+                    {hud.catEnergy}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-[#2a3b4f] overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, hud.catEnergy))}%`,
+                      backgroundColor: hud.catEnergy <= 22 ? '#ef4444' : '#a78bfa',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Top-Right Compact Utility Icon Buttons */}
@@ -515,7 +617,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Transient Top-Center Notification Toast */}
       {hud.toastText && (
         <div
-          className="fixed top-36 sm:top-5 left-1/2 -translate-x-1/2 z-20 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#fffaf2] border border-[#f59e0b]/40 shadow-md whitespace-nowrap max-w-[92vw] truncate"
+          className="fixed top-48 sm:top-5 left-1/2 -translate-x-1/2 z-20 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#fffaf2] border border-[#f59e0b]/40 shadow-md whitespace-nowrap max-w-[92vw] truncate"
           style={{ backgroundColor: 'rgba(22, 34, 49, 0.92)' }}
         >
           {hud.toastText}

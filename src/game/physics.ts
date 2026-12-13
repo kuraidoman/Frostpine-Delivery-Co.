@@ -29,10 +29,35 @@ export const SURFACE_HANDLING: Record<SurfaceType, SurfaceHandling> = {
   },
 };
 
+function sampleChassisPose(
+  x: number,
+  z: number,
+  heading: number,
+): { y: number; terrainPitch: number; terrainRoll: number } {
+  const sinH = Math.sin(heading);
+  const cosH = Math.cos(heading);
+  const halfWheelbase = 1.15;
+  const halfTrack = 0.85;
+
+  const hFront = groundHeightAt(x + sinH * halfWheelbase, z + cosH * halfWheelbase);
+  const hRear = groundHeightAt(x - sinH * halfWheelbase, z - cosH * halfWheelbase);
+  const hRight = groundHeightAt(x + cosH * halfTrack, z - sinH * halfTrack);
+  const hLeft = groundHeightAt(x - cosH * halfTrack, z + sinH * halfTrack);
+
+  // In Three.js YXZ order: negative X rotation pitches +Z (front) UP (+Y) for uphill (hFront > hRear)
+  const terrainPitch = Math.max(-0.55, Math.min(0.55, Math.atan2(hRear - hFront, halfWheelbase * 2)));
+  // Positive Z rotation lifts local +X (hRight > hLeft) UP (+Y)
+  const terrainRoll = Math.max(-0.45, Math.min(0.45, Math.atan2(hRight - hLeft, halfTrack * 2)));
+  const y = (hFront + hRear + hRight + hLeft) * 0.25;
+
+  return { y, terrainPitch, terrainRoll };
+}
+
 export function createInitialVehicleState(x: number, z: number, heading: number): VehicleState {
+  const pose = sampleChassisPose(x, z, heading);
   return {
     x,
-    y: groundHeightAt(x, z),
+    y: pose.y,
     z,
     vx: 0,
     vz: 0,
@@ -42,6 +67,8 @@ export function createInitialVehicleState(x: number, z: number, heading: number)
     wheelSpin: 0,
     bodyPitch: 0,
     bodyRoll: 0,
+    terrainPitch: pose.terrainPitch,
+    terrainRoll: pose.terrainRoll,
     speed: 0,
     lateralSpeed: 0,
     isDrifting: false,
@@ -214,8 +241,13 @@ export function stepVehiclePhysics(
     lateralSpeed = 0;
   }
 
-  const y = groundHeightAt(x, z);
+  const pose = sampleChassisPose(x, z, heading);
+  const y = pose.y;
   const wheelSpin = state.wheelSpin + forwardSpeed * clampedDt * 2.2;
+
+  // Smooth terrain alignment (uphill nose-up, downhill nose-down, side-slope bank)
+  const terrainPitch = expDamp(state.terrainPitch, pose.terrainPitch, 14.0, clampedDt);
+  const terrainRoll = expDamp(state.terrainRoll, pose.terrainRoll, 14.0, clampedDt);
 
   // Suspension pitch (squat on accel, dive on brake) & body roll on turns
   const targetPitch = Math.max(-0.075, Math.min(0.075, -accel * 0.0022));
@@ -244,6 +276,8 @@ export function stepVehiclePhysics(
     wheelSpin,
     bodyPitch,
     bodyRoll,
+    terrainPitch,
+    terrainRoll,
     speed: forwardSpeed,
     lateralSpeed,
     isDrifting,

@@ -6,6 +6,7 @@ import {
   stepCargoStackPhysics,
   stepFallenCratesPhysics,
 } from './cargo';
+import { getCatSpeedMultiplier, stepCatNeeds } from './catNeeds';
 import { createCatDriver, type CatDriverRig } from './models/cat';
 import { buildWinterWorld, type WinterEnvironment } from './models/environment';
 import { createKeiTruck, type KeiTruckRig } from './models/truck';
@@ -28,6 +29,7 @@ import type {
 } from './types';
 import {
   BUILDING_COLLIDERS,
+  CAT_STATIONS,
   SHIFT_DELIVERY_GOAL,
   STOPS,
   WORLD_RADIUS,
@@ -92,6 +94,7 @@ export class FrostpineEngine {
 
   private toastText: string | null = null;
   private toastTimer = 0;
+  private lowVitalWarnCooldown = 0;
 
   private keysHeld = new Set<string>();
   private touchInput: InputState = { throttle: 0, steer: 0, handbrake: false };
@@ -204,6 +207,11 @@ export class FrostpineEngine {
       walkCycle: 0,
       grounded: true,
       carryingCrateIndex: null,
+      hunger: 100,
+      thirst: 100,
+      energy: 100,
+      isSleeping: false,
+      activeCareAction: null,
     };
 
     this.orderCounter = 1;
@@ -373,6 +381,7 @@ export class FrostpineEngine {
       const sideX = Math.cos(this.vehicle.heading) * 2.1;
       const sideZ = -Math.sin(this.vehicle.heading) * 2.1;
       this.cat = {
+        ...this.cat,
         x: this.vehicle.x + sideX,
         y: groundHeightAt(this.vehicle.x + sideX, this.vehicle.z + sideZ),
         z: this.vehicle.z + sideZ,
@@ -383,6 +392,8 @@ export class FrostpineEngine {
         walkCycle: 0,
         grounded: true,
         carryingCrateIndex: null,
+        isSleeping: false,
+        activeCareAction: null,
       };
       this.driverMode = 'cat';
       this.catRig.root.visible = true;
@@ -474,7 +485,13 @@ export class FrostpineEngine {
       walkCycle: 0,
       grounded: true,
       carryingCrateIndex: null,
+      hunger: 100,
+      thirst: 100,
+      energy: 100,
+      isSleeping: false,
+      activeCareAction: null,
     };
+    this.lowVitalWarnCooldown = 0;
     this.cargoStack = null;
     this.fallenCrates = [];
     this.orderCounter = 1;
@@ -537,7 +554,7 @@ export class FrostpineEngine {
   }
 
   private stepCatDriver(input: InputState, dt: number): void {
-    const moveSpeed = 7.6;
+    const moveSpeed = 7.6 * getCatSpeedMultiplier(this.cat);
     // Camera-relative or steering-relative walk: W/S forward/back, A/D turn cat heading
     this.cat.heading += input.steer * 3.4 * dt;
 
@@ -660,6 +677,34 @@ export class FrostpineEngine {
         );
         this.stepCatDriver(input, dt);
         this.audio.updateDriving(0, false, false);
+      }
+
+      const prevCareAction = this.cat.activeCareAction;
+      const needsStep = stepCatNeeds(this.cat, this.driverMode, dt, CAT_STATIONS);
+      this.cat = needsStep.cat;
+      if (needsStep.cat.activeCareAction && needsStep.cat.activeCareAction !== prevCareAction) {
+        const stationLabel = needsStep.stationName ?? 'Cat Den';
+        if (needsStep.cat.activeCareAction === 'eat') {
+          this.audio.playPickupChime();
+          this.showToast(`Munching kibble at ${stationLabel}`);
+        } else if (needsStep.cat.activeCareAction === 'drink') {
+          this.audio.playPickupChime();
+          this.showToast(`Sipping fresh water at ${stationLabel}`);
+        } else if (needsStep.cat.activeCareAction === 'sleep') {
+          this.audio.playMeow();
+          this.showToast(`Cozy cat nap at ${stationLabel} · Restoring sleep`);
+        }
+        this.emitHudSnapshot();
+      }
+
+      if (this.lowVitalWarnCooldown > 0) {
+        this.lowVitalWarnCooldown -= dt;
+      } else if (
+        Math.min(this.cat.hunger, this.cat.thirst, this.cat.energy) < 20 &&
+        !this.cat.activeCareAction
+      ) {
+        this.lowVitalWarnCooldown = 28;
+        this.showToast('Cat is hungry/tired! Visit Whisker Hearth Den or Trailside Cat Nook');
       }
 
       if (this.vehicle.lastImpactStrength > 1.8) {
@@ -916,6 +961,7 @@ export class FrostpineEngine {
       const distBack = this.cameraPreset === 'scenic' ? 14.5 : 9.4;
       const heightUp = this.cameraPreset === 'scenic' ? 7.2 : 4.7;
       const lookAhead = this.cameraPreset === 'scenic' ? 6.0 : 4.8;
+      const slopeShift = Math.sin(this.vehicle.terrainPitch);
 
       const rawCamX = px - sinH * distBack;
       const rawCamZ = pz - cosH * distBack;
@@ -923,10 +969,14 @@ export class FrostpineEngine {
 
       _camDesiredPos.set(
         rawCamX,
-        Math.max(minTerrainY, py + heightUp),
+        Math.max(minTerrainY, py + heightUp + slopeShift * 2.2),
         rawCamZ,
       );
-      _camDesiredLook.set(px + sinH * lookAhead, py + 1.75, pz + cosH * lookAhead);
+      _camDesiredLook.set(
+        px + sinH * lookAhead,
+        py + 1.75 - slopeShift * 2.8,
+        pz + cosH * lookAhead,
+      );
 
       this.camera.position.lerp(_camDesiredPos, 1 - Math.exp(-6.8 * dt));
       _camCurLook.lerp(_camDesiredLook, 1 - Math.exp(-9.5 * dt));
@@ -1024,6 +1074,10 @@ export class FrostpineEngine {
       cargoIntact: this.cargoStack?.intactCount ?? 0,
       cargoRisk: Math.round((this.cargoStack?.maxLeanRatio ?? 0) * 100),
       catCarryingCrate: this.cat.carryingCrateIndex !== null,
+      catHunger: Math.round(this.cat.hunger),
+      catThirst: Math.round(this.cat.thirst),
+      catEnergy: Math.round(this.cat.energy),
+      catCareAction: this.cat.activeCareAction,
       canToggleDriver,
       nearFallenCrate,
       targetName,

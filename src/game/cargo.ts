@@ -92,9 +92,11 @@ export function stepCargoStackPhysics(
   const accelFwd = clamp(dVx * sinH + dVz * cosH, -24, 24);
   const accelRight = clamp(dVx * cosH - dVz * sinH, -24, 24);
 
-  // Add gravity pull from chassis pitch/roll on steep slopes & bumps
-  const pitchGravityPull = Math.sin(nextVehicle.bodyPitch) * 7.5;
-  const rollGravityPull = Math.sin(nextVehicle.bodyRoll) * 8.2;
+  // Add gravity pull from chassis slope pitch/roll + suspension tilt
+  const pitchGravityPull =
+    Math.sin(nextVehicle.terrainPitch * 0.5 + nextVehicle.bodyPitch) * 7.5;
+  const rollGravityPull =
+    Math.sin(nextVehicle.terrainRoll * 0.5 + nextVehicle.bodyRoll) * 8.2;
   const impactJolt = clamp(nextVehicle.lastImpactStrength, 0, 14) * 1.4;
 
   let intactCount = 0;

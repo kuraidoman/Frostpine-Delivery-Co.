@@ -111,3 +111,35 @@ test('collision with building pushes truck outside collider radius and registers
   assert.ok(dist >= col.radius + 1.64, `expected pushed outside radius, dist=${dist}`);
   assert.ok(state.lastImpactStrength > 1, 'expected non-zero impact strength');
 });
+
+test('truck pitches nose-up uphill and nose-down downhill along Summit slope', () => {
+  // Heading = Math.PI (-Z) climbs uphill up the northern Summit mountain slope
+  let uphill = createInitialVehicleState(8, -68, Math.PI);
+  for (let i = 0; i < 15; i++) {
+    uphill = stepVehiclePhysics(
+      uphill,
+      { throttle: 0.5, steer: 0, handbrake: false },
+      0.03,
+      [],
+    );
+  }
+  assert.ok(
+    uphill.terrainPitch < -0.1,
+    `expected negative terrainPitch (nose up) uphill, got ${uphill.terrainPitch}`,
+  );
+
+  // Heading = 0 (+Z) drives downhill from Summit
+  let downhill = createInitialVehicleState(8, -68, 0);
+  for (let i = 0; i < 15; i++) {
+    downhill = stepVehiclePhysics(
+      downhill,
+      { throttle: 0.3, steer: 0, handbrake: false },
+      0.03,
+      [],
+    );
+  }
+  assert.ok(
+    downhill.terrainPitch > 0.1,
+    `expected positive terrainPitch (nose down) downhill, got ${downhill.terrainPitch}`,
+  );
+});

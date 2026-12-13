@@ -31,6 +31,8 @@ export interface VehicleState {
   wheelSpin: number;
   bodyPitch: number;
   bodyRoll: number;
+  terrainPitch: number;
+  terrainRoll: number;
   speed: number; // signed forward speed in m/s
   lateralSpeed: number;
   isDrifting: boolean;
@@ -52,6 +54,22 @@ export interface CatDriverState {
   walkCycle: number;
   grounded: boolean;
   carryingCrateIndex: number | null;
+  hunger: number; // 0..100
+  thirst: number; // 0..100
+  energy: number; // 0..100
+  isSleeping: boolean;
+  activeCareAction: 'eat' | 'drink' | 'sleep' | null;
+}
+
+export interface CatStation {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  cabinRotation: number;
+  eatSpot: Vec2;
+  drinkSpot: Vec2;
+  sleepSpot: Vec2;
 }
 
 export interface CargoCrateState {
@@ -158,6 +176,10 @@ export interface HudSnapshot {
   cargoIntact: number;
   cargoRisk: number; // 0..100%
   catCarryingCrate: boolean;
+  catHunger: number; // 0..100
+  catThirst: number; // 0..100
+  catEnergy: number; // 0..100
+  catCareAction: 'eat' | 'drink' | 'sleep' | null;
   canToggleDriver: boolean;
   nearFallenCrate: boolean;
   targetName: string;

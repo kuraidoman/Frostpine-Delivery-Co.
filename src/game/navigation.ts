@@ -40,11 +40,27 @@ function buildRoadGraph(): GraphNode[] {
     connect(loopIds[i], loopIds[(i + 1) % loopIds.length]);
   }
 
-  // Add shortcut spurs
+  // Add shortcut spurs and join their endpoints cleanly to the nearest loop nodes
   for (const spur of ROAD_SPUR_PATHS) {
     const spurIds = spur.map((p) => addNode(p.x, p.z));
     for (let i = 0; i < spurIds.length - 1; i++) {
       connect(spurIds[i], spurIds[i + 1]);
+    }
+    for (const endId of [spurIds[0], spurIds[spurIds.length - 1]]) {
+      const endNode = nodes[endId];
+      let bestLoopId = -1;
+      let bestD = Infinity;
+      for (const lid of loopIds) {
+        if (lid === endId) continue;
+        const d = Math.hypot(nodes[lid].x - endNode.x, nodes[lid].z - endNode.z);
+        if (d < bestD) {
+          bestD = d;
+          bestLoopId = lid;
+        }
+      }
+      if (bestLoopId !== -1 && bestD < 12) {
+        connect(endId, bestLoopId);
+      }
     }
   }
 

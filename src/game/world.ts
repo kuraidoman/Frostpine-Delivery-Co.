@@ -1,8 +1,25 @@
-import type { ColliderCircle, DeliveryOrder, DeliveryStop, SurfaceType, Vec2 } from './types';
+import type {
+  CatStation,
+  ColliderCircle,
+  DeliveryOrder,
+  DeliveryStop,
+  SurfaceType,
+  Vec2,
+} from './types';
 
 export const WORLD_RADIUS = 145;
-export const ROAD_HALF_WIDTH = 4.6;
+export const ROAD_HALF_WIDTH = 4.2;
 export const SHIFT_DELIVERY_GOAL = 5;
+export const CABIN_OFFSET_DIST = 12.8;
+
+export function getStopBuildingPosition(stop: DeliveryStop): Vec2 {
+  const dirX = Math.sin(stop.cabinRotation);
+  const dirZ = Math.cos(stop.cabinRotation);
+  return {
+    x: Number((stop.x - dirX * CABIN_OFFSET_DIST).toFixed(2)),
+    z: Number((stop.z - dirZ * CABIN_OFFSET_DIST).toFixed(2)),
+  };
+}
 
 export const STOPS: DeliveryStop[] = [
   {
@@ -10,8 +27,8 @@ export const STOPS: DeliveryStop[] = [
     name: 'Pinecrest Depot',
     subtitle: 'Dispatch & Warm Fuel Pump',
     x: 0,
-    z: 6,
-    zoneRadius: 6.2,
+    z: 11.5,
+    zoneRadius: 5.6,
     hasFuelPump: true,
     cabinRotation: 0,
     roofColor: 0x3b4d63,
@@ -22,10 +39,10 @@ export const STOPS: DeliveryStop[] = [
     id: 'bakery',
     name: 'Frosty Hearth Bakery',
     subtitle: 'Buttered Loaves & Frosting Tins',
-    x: 46,
-    z: 36,
-    zoneRadius: 5.8,
-    cabinRotation: -Math.PI * 0.65,
+    x: 44,
+    z: 32,
+    zoneRadius: 5.6,
+    cabinRotation: Math.PI,
     roofColor: 0x8c3b38,
     wallColor: 0xd9c2a3,
     cargoItems: ['Slick Buttered Tins', 'Glazed Cinnamon Stack', 'Iced Cream Jugs'],
@@ -34,10 +51,10 @@ export const STOPS: DeliveryStop[] = [
     id: 'lodge',
     name: 'Cedar Springs Lodge',
     subtitle: 'Waxed Skis & Cocoa Drums',
-    x: 62,
-    z: -34,
-    zoneRadius: 6.0,
-    cabinRotation: -Math.PI * 0.35,
+    x: 64,
+    z: -24,
+    zoneRadius: 5.6,
+    cabinRotation: -Math.PI * 0.5,
     roofColor: 0x2f5241,
     wallColor: 0x9e633b,
     cargoItems: ['Waxed Cedar Skis', 'Oiled Cocoa Drums', 'Frosted Gear Cases'],
@@ -46,10 +63,10 @@ export const STOPS: DeliveryStop[] = [
     id: 'lookout',
     name: 'Summit Weather Post',
     subtitle: 'Zigzag Peak Station',
-    x: 8,
-    z: -86,
-    zoneRadius: 6.2,
-    cabinRotation: Math.PI * 0.06,
+    x: 6,
+    z: -95,
+    zoneRadius: 5.8,
+    cabinRotation: 0,
     roofColor: 0xc2593f,
     wallColor: 0xcfd6de,
     cargoItems: ['Iced Battery Racks', 'Slick Barometer Cases', 'Thermal Ration Stack'],
@@ -58,10 +75,10 @@ export const STOPS: DeliveryStop[] = [
     id: 'mill',
     name: 'Old Timber Mill',
     subtitle: 'Gorge Dip & Birch Stacks',
-    x: -58,
-    z: -42,
-    zoneRadius: 6.0,
-    cabinRotation: Math.PI * 0.42,
+    x: -63,
+    z: -24,
+    zoneRadius: 5.6,
+    cabinRotation: Math.PI * 0.5,
     roofColor: 0x5c4638,
     wallColor: 0x8f5d3c,
     cargoItems: ['Soaped Birch Planks', 'Slick Pine Tar Tins', 'Tall Sawdust Sacks'],
@@ -70,52 +87,80 @@ export const STOPS: DeliveryStop[] = [
     id: 'post',
     name: 'Lakeside Post Cabin',
     subtitle: 'Frozen Pond Crossing',
-    x: -60,
-    z: 30,
-    zoneRadius: 5.8,
-    cabinRotation: Math.PI * 0.72,
+    x: -58,
+    z: 31,
+    zoneRadius: 5.6,
+    cabinRotation: Math.PI * 0.85,
     roofColor: 0x35586c,
     wallColor: 0xc98a5b,
     cargoItems: ['Wax-Sealed Parcels', 'Glazed Ceramic Jars', 'Slippery Mail Tubs'],
   },
 ];
 
-// Connected scenic road network with steep hills and a northern zigzag switchback climb!
+// Cozy Cat Rest Dens with Eat, Drink & Sleep stations positioned cleanly off the road
+export const CAT_STATIONS: CatStation[] = [
+  {
+    id: 'whisker-den',
+    name: 'Whisker Hearth Den',
+    x: -17,
+    z: 0,
+    cabinRotation: 0,
+    eatSpot: { x: -19.6, z: 7.4 },
+    drinkSpot: { x: -14.4, z: 7.4 },
+    sleepSpot: { x: -17, z: 4.8 },
+  },
+  {
+    id: 'trail-nook',
+    name: 'Trailside Cat Nook',
+    x: 31,
+    z: -34,
+    cabinRotation: -Math.PI * 0.35,
+    eatSpot: { x: 26.8, z: -31.8 },
+    drinkSpot: { x: 28.4, z: -29.2 },
+    sleepSpot: { x: 25.2, z: -29.4 },
+  },
+];
+
+// Connected scenic road network with steep hills and a northern zigzag switchback climb
 export const ROAD_LOOP_POINTS: Vec2[] = [
-  { x: 0, z: 18 },
-  { x: 24, z: 26 },
-  { x: 44, z: 26 },
-  { x: 58, z: 6 },
-  { x: 56, z: -24 },
-  { x: 44, z: -48 },
-  // Zigzag mountain switchback climbing up to Summit Weather Post (z = -86)
-  { x: 24, z: -56 },
-  { x: -12, z: -64 },
-  { x: 22, z: -74 },
-  { x: 8, z: -84 },
+  { x: 0, z: 18.5 },
+  { x: 24, z: 25 },
+  { x: 44, z: 23 },
+  { x: 58, z: 4 },
+  { x: 55, z: -24 },
+  { x: 44, z: -46 },
+  // Zigzag mountain switchback climbing up to Summit Weather Post (z = -88)
+  { x: 22, z: -56 },
+  { x: -16, z: -64 },
+  { x: 20, z: -76 },
+  { x: 6, z: -87 },
   // Steep western downhill zigzag descending toward Old Timber Mill gorge
-  { x: -24, z: -72 },
-  { x: -38, z: -54 },
-  { x: -54, z: -36 },
+  { x: -24, z: -74 },
+  { x: -42, z: -54 },
+  { x: -54, z: -34 },
   { x: -54, z: -4 },
-  { x: -52, z: 24 },
+  { x: -52, z: 23 },
   { x: -24, z: 24 },
 ];
 
-// Cross-valley shortcut and depot ridge spurs
+// Cross-valley shortcut and ridge spurs routed clear of all buildings and tucked cleanly at T-junctions
 export const ROAD_SPUR_PATHS: Vec2[][] = [
   [
-    { x: 0, z: 18 },
-    { x: 0, z: -6 },
-    { x: -10, z: -28 },
-    { x: 14, z: -44 },
-    { x: -12, z: -64 },
+    { x: 18, z: 24.0 },
+    { x: 17.2, z: 14 },
+    { x: 14, z: -18 },
+    { x: -10, z: -34 },
+    { x: 10, z: -48 },
+    { x: -11, z: -56 },
+    { x: -15, z: -64.0 },
   ],
   [
     { x: -54, z: -4 },
-    { x: -20, z: -6 },
-    { x: 20, z: -8 },
-    { x: 58, z: 6 },
+    { x: -44, z: -6.5 },
+    { x: -20, z: -13 },
+    { x: 14, z: -18 },
+    { x: 46, z: -3 },
+    { x: 57, z: 2.5 },
   ],
 ];
 
@@ -127,21 +172,30 @@ export const FROZEN_POND = {
   rz: 14,
 };
 
-// Building physical footprints (offset behind each delivery pad so pads stay open)
+// Building physical footprints derived from exact cabin positions so colliders match 3D buildings 1:1
 export const BUILDING_COLLIDERS: ColliderCircle[] = [
-  { x: 0, z: -6.5, radius: 5.0, label: 'Pinecrest Depot' },
-  { x: 55, z: 42, radius: 4.8, label: 'Frosty Hearth Bakery' },
-  { x: 72, z: -40, radius: 5.0, label: 'Cedar Springs Lodge' },
-  { x: 10, z: -98, radius: 4.8, label: 'Summit Weather Post' },
-  { x: -68, z: -49, radius: 5.0, label: 'Old Timber Mill' },
-  { x: -70, z: 36, radius: 4.8, label: 'Lakeside Post Cabin' },
+  ...STOPS.map((stop) => {
+    const pos = getStopBuildingPosition(stop);
+    return {
+      x: pos.x,
+      z: pos.z,
+      radius: 4.8,
+      label: stop.name,
+    };
+  }),
+  ...CAT_STATIONS.map((station) => ({
+    x: station.x,
+    z: station.z,
+    radius: 3.4,
+    label: station.name,
+  })),
 ];
 
 export function getInitialSpawn(): { x: number; z: number; heading: number } {
   return {
-    x: 6,
-    z: 19,
-    heading: Math.atan2(18, 7),
+    x: 5,
+    z: 19.5,
+    heading: Math.atan2(19, 5.5),
   };
 }
 
@@ -169,7 +223,7 @@ function pointToSegmentDistSq(
   return dx * dx + dz * dz;
 }
 
-export function distanceToRoad(x: number, z: number): number {
+export function distanceToRoadRibbon(x: number, z: number): number {
   let minSq = Infinity;
 
   const n = ROAD_LOOP_POINTS.length;
@@ -188,6 +242,13 @@ export function distanceToRoad(x: number, z: number): number {
       if (dSq < minSq) minSq = dSq;
     }
   }
+
+  return Math.sqrt(minSq);
+}
+
+export function distanceToRoad(x: number, z: number): number {
+  const ribbonD = distanceToRoadRibbon(x, z);
+  let minSq = ribbonD * ribbonD;
 
   for (const stop of STOPS) {
     const dx = x - stop.x;

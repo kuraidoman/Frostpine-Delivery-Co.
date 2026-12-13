@@ -160,19 +160,40 @@ export function createCatDriver(contactShadowTex: THREE.CanvasTexture): CatDrive
       root.position.set(state.x, state.y, state.z);
       root.rotation.y = state.heading;
 
-      const speed = Math.hypot(state.vx, state.vz);
-      const bob = state.grounded ? Math.abs(Math.sin(state.walkCycle)) * 0.07 : 0;
-      bodyGroup.position.y = bob;
+      if (state.isSleeping) {
+        bodyGroup.position.y = -0.16 + Math.sin(elapsed * 2.2) * 0.025;
+        bodyGroup.rotation.x = 0.14;
+        bodyGroup.rotation.z = 0.22;
+        legs[0].rotation.x = -1.15;
+        legs[1].rotation.x = -1.15;
+        legs[2].rotation.x = 1.15;
+        legs[3].rotation.x = 1.15;
+        tailPivot.rotation.z = 0.48 + Math.sin(elapsed * 1.4) * 0.08;
+        tailPivot.rotation.x = 0.2;
+      } else if (state.activeCareAction === 'eat' || state.activeCareAction === 'drink') {
+        bodyGroup.position.y = -0.04;
+        bodyGroup.rotation.x = 0.28 + Math.abs(Math.sin(elapsed * 6.5)) * 0.14;
+        bodyGroup.rotation.z = 0;
+        for (const leg of legs) leg.rotation.x = 0;
+        tailPivot.rotation.z = Math.sin(elapsed * 5.2) * 0.32;
+        tailPivot.rotation.x = Math.sin(elapsed * 2.8) * 0.12;
+      } else {
+        const speed = Math.hypot(state.vx, state.vz);
+        const bob = state.grounded ? Math.abs(Math.sin(state.walkCycle)) * 0.07 : 0;
+        bodyGroup.position.y = bob;
+        bodyGroup.rotation.x = 0;
+        bodyGroup.rotation.z = 0;
 
-      // Diagonal trot gait
-      const stride = Math.min(0.65, speed * 0.12);
-      legs[0].rotation.x = Math.sin(state.walkCycle) * stride;
-      legs[3].rotation.x = Math.sin(state.walkCycle) * stride;
-      legs[1].rotation.x = -Math.sin(state.walkCycle) * stride;
-      legs[2].rotation.x = -Math.sin(state.walkCycle) * stride;
+        // Diagonal trot gait
+        const stride = Math.min(0.65, speed * 0.12);
+        legs[0].rotation.x = Math.sin(state.walkCycle) * stride;
+        legs[3].rotation.x = Math.sin(state.walkCycle) * stride;
+        legs[1].rotation.x = -Math.sin(state.walkCycle) * stride;
+        legs[2].rotation.x = -Math.sin(state.walkCycle) * stride;
 
-      tailPivot.rotation.z = Math.sin(elapsed * 4.2) * 0.25;
-      tailPivot.rotation.x = Math.sin(elapsed * 2.5) * 0.1;
+        tailPivot.rotation.z = Math.sin(elapsed * 4.2) * 0.25;
+        tailPivot.rotation.x = Math.sin(elapsed * 2.5) * 0.1;
+      }
 
       carriedCrateMesh.visible = state.carryingCrateIndex !== null;
     },

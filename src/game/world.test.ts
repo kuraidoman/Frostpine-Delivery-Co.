@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUILDING_COLLIDERS,
+  CAT_STATIONS,
   FROZEN_POND,
+  ROAD_HALF_WIDTH,
   STOPS,
   createNextOrder,
+  distanceToRoadRibbon,
   getInitialSpawn,
   getSurfaceAt,
   groundHeightAt,
@@ -31,6 +34,26 @@ test('all 6 delivery stops sit on or adjacent to road and outside building footp
     for (const col of BUILDING_COLLIDERS) {
       const dist = Math.hypot(stop.x - col.x, stop.z - col.z);
       assert.ok(dist > col.radius + 2.5, `stop ${stop.name} overlaps collider ${col.label}`);
+    }
+  }
+});
+
+test('no building or cat den overlaps the road ribbons', () => {
+  for (const col of BUILDING_COLLIDERS) {
+    const roadDist = distanceToRoadRibbon(col.x, col.z);
+    assert.ok(
+      roadDist >= col.radius + ROAD_HALF_WIDTH + 1.5,
+      `building "${col.label}" overlaps or crowds road (${roadDist.toFixed(2)}m < ${(col.radius + ROAD_HALF_WIDTH + 1.5).toFixed(2)}m)`,
+    );
+  }
+
+  for (const station of CAT_STATIONS) {
+    for (const spot of [station.eatSpot, station.drinkSpot, station.sleepSpot]) {
+      const d = distanceToRoadRibbon(spot.x, spot.z);
+      assert.ok(
+        d > ROAD_HALF_WIDTH + 1.0,
+        `${station.name} care spot (${spot.x}, ${spot.z}) overlaps road (${d.toFixed(2)}m)`,
+      );
     }
   }
 });

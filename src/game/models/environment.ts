@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  CAT_STATIONS,
   FROZEN_POND,
   ROAD_HALF_WIDTH,
   ROAD_LOOP_POINTS,
@@ -7,20 +8,20 @@ import {
   STOPS,
   WORLD_RADIUS,
   distanceToRoad,
+  getStopBuildingPosition,
   groundHeightAt,
   isOnFrozenPond,
 } from '../world';
 import type { ProceduralTextures } from '../textures';
-import type { DeliveryStop, Vec2 } from '../types';
+import type { Vec2 } from '../types';
+import {
+  createCatRestDen,
+  createUniqueStopBuilding,
+  type AnimatedProp,
+  type StopVisual,
+} from './buildings';
 
-export interface StopVisual {
-  stop: DeliveryStop;
-  ringMesh: THREE.Mesh;
-  ringMat: THREE.MeshBasicMaterial;
-  beaconBeam: THREE.Mesh;
-  beaconMat: THREE.MeshBasicMaterial;
-  floatingCrate: THREE.Mesh;
-}
+export type { StopVisual };
 
 export interface ParticlePool {
   update: (
@@ -41,8 +42,13 @@ export interface WinterEnvironment {
   updateRouteArrows: (routePoints: Vec2[], mode: 'pickup' | 'dropoff' | 'idle', elapsed: number) => void;
 }
 
-function buildRoadRibbonGeometry(points: Vec2[], closed: boolean, halfWidth: number): THREE.BufferGeometry {
-  const sampleCount = closed ? points.length * 6 : (points.length - 1) * 6;
+function buildRoadRibbonGeometry(
+  points: Vec2[],
+  closed: boolean,
+  halfWidth: number,
+  yOffset: number,
+): THREE.BufferGeometry {
+  const sampleCount = closed ? points.length * 7 : (points.length - 1) * 7;
   const curvePts = points.map((p) => new THREE.Vector3(p.x, 0, p.z));
   const curve = new THREE.CatmullRomCurve3(curvePts, closed, 'centripetal', 0.45);
   const sampled = curve.getPoints(sampleCount);
@@ -73,8 +79,8 @@ function buildRoadRibbonGeometry(points: Vec2[], closed: boolean, halfWidth: num
     const rx = curr.x - nx * halfWidth;
     const rz = curr.z - nz * halfWidth;
 
-    const ly = groundHeightAt(lx, lz) + 0.14;
-    const ry = groundHeightAt(rx, rz) + 0.14;
+    const ly = groundHeightAt(lx, lz) + yOffset;
+    const ry = groundHeightAt(rx, rz) + yOffset;
 
     positions.push(lx, ly, lz, rx, ry, rz);
     uvs.push(0, accumDist * 0.14, 1, accumDist * 0.14);
@@ -92,197 +98,6 @@ function buildRoadRibbonGeometry(points: Vec2[], closed: boolean, halfWidth: num
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
-}
-
-function createCozyCabin(
-  stop: DeliveryStop,
-  textures: ProceduralTextures,
-  isSoftwareGl: boolean,
-): { group: THREE.Group; visual: StopVisual } {
-  const group = new THREE.Group();
-  const baseY = groundHeightAt(stop.x, stop.z);
-  group.position.set(stop.x, baseY, stop.z);
-
-  // Offset cabin slightly behind the stop's pickup pad along its local -Z
-  const cabinGroup = new THREE.Group();
-  const dirX = Math.sin(stop.cabinRotation);
-  const dirZ = Math.cos(stop.cabinRotation);
-  const cabinOffsetDist = 9.5;
-  const cx = stop.x - dirX * cabinOffsetDist;
-  const cz = stop.z - dirZ * cabinOffsetDist;
-  const cy = groundHeightAt(cx, cz);
-
-  cabinGroup.position.set(cx, cy, cz);
-  cabinGroup.rotation.y = stop.cabinRotation;
-
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: stop.wallColor,
-    map: textures.woodColor,
-    roughness: 0.78,
-    metalness: 0.04,
-  });
-  const roofMat = new THREE.MeshStandardMaterial({
-    color: stop.roofColor,
-    roughness: 0.65,
-    metalness: 0.08,
-  });
-  const snowRoofMat = new THREE.MeshStandardMaterial({
-    color: 0xeef5fb,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
-  const windowGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xffd580,
-    emissive: 0xffaa3b,
-    emissiveIntensity: 1.9,
-    roughness: 0.2,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: 0x3b2d23,
-    roughness: 0.85,
-  });
-
-  // 1. Stone foundation plinth
-  const foundation = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.55, 6.4), trimMat);
-  foundation.position.y = 0.275;
-  foundation.castShadow = true;
-  foundation.receiveShadow = true;
-  cabinGroup.add(foundation);
-
-  // 2. Main timber cabin body
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.4, 5.8), wallMat);
-  walls.position.y = 2.25;
-  walls.castShadow = true;
-  walls.receiveShadow = true;
-  cabinGroup.add(walls);
-
-  // 3. Pitched gable roof + thick snow cap
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-4.3, 0);
-  roofShape.lineTo(0, 2.35);
-  roofShape.lineTo(4.3, 0);
-  roofShape.closePath();
-  const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
-    depth: 6.5,
-    bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.08,
-    bevelSegments: 2,
-  });
-  roofGeo.translate(0, 0, -3.25);
-  const roof = new THREE.Mesh(roofGeo, roofMat);
-  roof.position.y = 3.9;
-  roof.castShadow = true;
-  cabinGroup.add(roof);
-
-  const snowCap = new THREE.Mesh(roofGeo, snowRoofMat);
-  snowCap.scale.set(0.98, 1.02, 0.99);
-  snowCap.position.y = 4.06;
-  cabinGroup.add(snowCap);
-
-  // 4. Stone chimney
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.95), trimMat);
-  chimney.position.set(2.3, 5.3, -1.1);
-  chimney.castShadow = true;
-  cabinGroup.add(chimney);
-
-  // 5. Warm glowing amber windows + front door
-  for (const wx of [-2.1, 2.1]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 0.14), windowGlowMat);
-    win.position.set(wx, 2.25, 2.92);
-    cabinGroup.add(win);
-  }
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.2, 0.16), trimMat);
-  door.position.set(0, 1.65, 2.92);
-  cabinGroup.add(door);
-
-  // 6. Front porch awning + warm lantern light
-  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 1.8), roofMat);
-  porchRoof.position.set(0, 3.05, 3.7);
-  porchRoof.rotation.x = 0.18;
-  cabinGroup.add(porchRoof);
-
-  const porchLight = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), windowGlowMat);
-  porchLight.position.set(0, 2.75, 4.1);
-  cabinGroup.add(porchLight);
-
-  if (!isSoftwareGl && stop.id === 'depot') {
-    const warmLight = new THREE.PointLight(0xffb55a, 4.5, 24, 1.5);
-    warmLight.position.set(0, 3.2, 4.4);
-    cabinGroup.add(warmLight);
-  }
-
-  // Fuel pump kiosk at Pinecrest Depot
-  if (stop.hasFuelPump) {
-    const pumpBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, 0.8), roofMat);
-    pumpBase.position.set(-4.9, 0.925, 3.4);
-    pumpBase.castShadow = true;
-    cabinGroup.add(pumpBase);
-
-    const pumpScreen = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.1), windowGlowMat);
-    pumpScreen.position.set(-4.9, 1.35, 3.82);
-    cabinGroup.add(pumpScreen);
-  }
-
-  // Delivery Zone Pad (ring + glowing beacon beam + floating rotating parcel)
-  const padGroup = new THREE.Group();
-  padGroup.position.set(stop.x, baseY + 0.08, stop.z);
-
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: 0xf59e0b,
-    transparent: true,
-    opacity: 0.45,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const ringMesh = new THREE.Mesh(
-    new THREE.RingGeometry(stop.zoneRadius - 0.55, stop.zoneRadius, 36),
-    ringMat,
-  );
-  ringMesh.rotation.x = -Math.PI / 2;
-  padGroup.add(ringMesh);
-
-  const beaconMat = new THREE.MeshBasicMaterial({
-    color: 0xf59e0b,
-    transparent: true,
-    opacity: 0.16,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const beaconBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 1.6, 16, 16, 1, true),
-    beaconMat,
-  );
-  beaconBeam.position.y = 8;
-  beaconBeam.visible = false;
-  padGroup.add(beaconBeam);
-
-  const crateMat = new THREE.MeshStandardMaterial({
-    color: 0xe3a857,
-    emissive: 0xd97706,
-    emissiveIntensity: 0.45,
-    roughness: 0.5,
-  });
-  const floatingCrate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), crateMat);
-  floatingCrate.position.y = 2.6;
-  floatingCrate.visible = false;
-  padGroup.add(floatingCrate);
-
-  const root = new THREE.Group();
-  root.add(cabinGroup);
-  root.add(padGroup);
-
-  return {
-    group: root,
-    visual: {
-      stop,
-      ringMesh,
-      ringMat,
-      beaconBeam,
-      beaconMat,
-      floatingCrate,
-    },
-  };
 }
 
 export function buildWinterWorld(
@@ -323,10 +138,10 @@ export function buildWinterWorld(
     if (dRoad < ROAD_HALF_WIDTH + 2.8) {
       tmpColor.lerp(cRoadEdge, 0.32);
     }
-    if (dRoad < ROAD_HALF_WIDTH + 0.5) {
+    if (dRoad < ROAD_HALF_WIDTH + 1.2) {
       // Slightly recess terrain vertices under cleared roadbeds so road ribbons never clip
-      const blend = 1 - Math.max(0, dRoad - ROAD_HALF_WIDTH * 0.5) / (ROAD_HALF_WIDTH * 0.5 + 0.5);
-      vy -= 0.18 * blend;
+      const blend = 1 - Math.max(0, dRoad - ROAD_HALF_WIDTH * 0.45) / (ROAD_HALF_WIDTH * 0.55 + 1.2);
+      vy -= 0.28 * blend;
     }
     posAttr.setY(i, vy);
     colors[i * 3] = tmpColor.r;
@@ -347,7 +162,7 @@ export function buildWinterWorld(
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // 2. Cleared road ribbons (loop + shortcut spurs) + gravel aprons at stops
+  // 2. Cleared road ribbons (main loop on top with stripes, unmarked spurs cleanly beneath at junctions) + gravel aprons
   const roadMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.roadColor,
@@ -357,37 +172,50 @@ export function buildWinterWorld(
     metalness: 0.05,
     side: THREE.DoubleSide,
     polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+
+  const spurMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: textures.spurColor,
+    bumpMap: textures.roadBump,
+    bumpScale: 0.04,
+    roughness: 0.76,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
 
-  const loopGeo = buildRoadRibbonGeometry(ROAD_LOOP_POINTS, true, ROAD_HALF_WIDTH);
+  const loopGeo = buildRoadRibbonGeometry(ROAD_LOOP_POINTS, true, ROAD_HALF_WIDTH, 0.16);
   const loopMesh = new THREE.Mesh(loopGeo, roadMat);
   loopMesh.receiveShadow = true;
   scene.add(loopMesh);
 
   for (const spur of ROAD_SPUR_PATHS) {
-    const spurGeo = buildRoadRibbonGeometry(spur, false, ROAD_HALF_WIDTH * 0.88);
-    const spurMesh = new THREE.Mesh(spurGeo, roadMat);
+    const spurGeo = buildRoadRibbonGeometry(spur, false, ROAD_HALF_WIDTH * 0.86, 0.145);
+    const spurMesh = new THREE.Mesh(spurGeo, spurMat);
     spurMesh.receiveShadow = true;
     scene.add(spurMesh);
   }
 
   const apronMat = new THREE.MeshStandardMaterial({
-    color: 0x525d6b,
+    color: 0x4b5664,
     roughness: 0.85,
     metalness: 0.05,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
   for (const stop of STOPS) {
     const apron = new THREE.Mesh(
-      new THREE.CircleGeometry(stop.zoneRadius + 2.2, 28),
+      new THREE.CircleGeometry(stop.zoneRadius + 1.8, 28),
       apronMat,
     );
     apron.rotation.x = -Math.PI / 2;
-    apron.position.set(stop.x, groundHeightAt(stop.x, stop.z) + 0.03, stop.z);
+    apron.position.set(stop.x, groundHeightAt(stop.x, stop.z) + 0.04, stop.z);
     apron.receiveShadow = true;
     scene.add(apron);
   }
@@ -410,12 +238,19 @@ export function buildWinterWorld(
   icePond.receiveShadow = true;
   scene.add(icePond);
 
-  // 4. Six Cozy Delivery Cabins & Depots
+  // 4. Six Unique Architectural Buildings + Cozy Cat Rest Dens (Eat, Drink & Sleep)
   const stopVisuals = new Map<string, StopVisual>();
+  const animatedProps: AnimatedProp[] = [];
   for (const stop of STOPS) {
-    const { group, visual } = createCozyCabin(stop, textures, isSoftwareGl);
+    const { group, visual, animated } = createUniqueStopBuilding(stop, textures, isSoftwareGl);
     scene.add(group);
     stopVisuals.set(stop.id, visual);
+    animatedProps.push(...animated);
+  }
+
+  for (const station of CAT_STATIONS) {
+    const denGroup = createCatRestDen(station, textures, isSoftwareGl);
+    scene.add(denGroup);
   }
 
   // 5. Instanced Snow-Capped Pine Trees (3-part composite appearance via 3 synced InstancedMeshes!)
@@ -430,14 +265,21 @@ export function buildWinterWorld(
     if (distanceToRoad(tx, tz) < ROAD_HALF_WIDTH + 4.4) continue;
     if (isOnFrozenPond(tx, tz)) continue;
 
-    let nearStop = false;
+    let nearBuilding = false;
     for (const s of STOPS) {
-      if (Math.hypot(tx - s.x, tz - s.z) < 16) {
-        nearStop = true;
+      const bp = getStopBuildingPosition(s);
+      if (Math.hypot(tx - s.x, tz - s.z) < 15 || Math.hypot(tx - bp.x, tz - bp.z) < 12) {
+        nearBuilding = true;
         break;
       }
     }
-    if (nearStop) continue;
+    for (const st of CAT_STATIONS) {
+      if (Math.hypot(tx - st.x, tz - st.z) < 12) {
+        nearBuilding = true;
+        break;
+      }
+    }
+    if (nearBuilding) continue;
 
     const scale = 0.85 + ((i * 37) % 31) / 100; // +-15% variation
     treeCoords.push({ x: tx, z: tz, scale });
@@ -666,6 +508,10 @@ export function buildWinterWorld(
     mode: 'pickup' | 'dropoff' | 'idle',
     elapsed: number,
   ) => {
+    for (const prop of animatedProps) {
+      prop.mesh.rotation[prop.axis] = elapsed * prop.speed;
+    }
+
     for (const [id, vis] of stopVisuals) {
       const isTarget = id === activeStopId;
       const targetColor = mode === 'dropoff' ? 0x34d399 : 0xf59e0b;

@@ -27,6 +27,7 @@ export function createKeiTruck(
   isSoftwareGl: boolean,
 ): KeiTruckRig {
   const root = new THREE.Group();
+  root.rotation.order = 'YXZ';
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
@@ -371,7 +372,7 @@ export function createKeiTruck(
     },
     update: (state: VehicleState, driverMode: DriverMode, elapsed: number) => {
       root.position.set(state.x, state.y, state.z);
-      root.rotation.y = state.heading;
+      root.rotation.set(state.terrainPitch, state.heading, state.terrainRoll);
 
       const speedBob =
         Math.sin(elapsed * 14) * Math.min(0.02, Math.abs(state.speed) * 0.0012);
